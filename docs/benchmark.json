@@ -1,0 +1,52 @@
+{
+  "repeats": 5,
+  "machine": {
+    "cpu": "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics",
+    "ram_gb": 15.2,
+    "os": "Майкрософт Windows 11 Домашняя (10.0.26300)",
+    "python": "3.12.6",
+    "java": "24.0.2"
+  },
+  "results": [
+    {
+      "n": 100,
+      "python_ms": 2.445,
+      "java_ms": 1.54,
+      "java_call_ms": 261.849,
+      "python_peak_mb": 0.05,
+      "java_heap_mb": 3.41
+    },
+    {
+      "n": 1000,
+      "python_ms": 26.991,
+      "java_ms": 5.249,
+      "java_call_ms": 309.868,
+      "python_peak_mb": 0.46,
+      "java_heap_mb": 5.55
+    },
+    {
+      "n": 5000,
+      "python_ms": 149.654,
+      "java_ms": 14.921,
+      "java_call_ms": 426.37,
+      "python_peak_mb": 2.4,
+      "java_heap_mb": 9.27
+    },
+    {
+      "n": 20000,
+      "python_ms": 614.672,
+      "java_ms": 42.724,
+      "java_call_ms": 701.954,
+      "python_peak_mb": 9.16,
+      "java_heap_mb": 29.72
+    },
+    {
+      "n": 50000,
+      "python_ms": 1640.376,
+      "java_ms": 127.925,
+      "java_call_ms": 1160.788,
+      "python_peak_mb": 24.01,
+      "java_heap_mb": 105.46
+    }
+  ]
+}
