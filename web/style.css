@@ -247,7 +247,7 @@ dd { margin: 0; color: var(--foam); font: 500 16px var(--mono); }
 #requests th, #requests td, #contracts th, #contracts td { padding-inline: 8px; }
 .score { padding: 2px 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--foam); font: inherit; cursor: pointer; }
 .score:hover, .score[aria-expanded="true"] { background: rgb(140 185 220 / .2); border-color: var(--current); }
-tr.detail td { padding: 0; white-space: normal; }
+tr.detail td, #requests tr.detail td { padding: 0; white-space: normal; }
 .breakdown { position: sticky; left: 0; padding: 16px 24px; background: var(--panel); }
 .breakdown ul { margin: 0; padding: 0; list-style: none; max-width: 900px; }
 .breakdown li { display: grid; grid-template-columns: 180px 230px minmax(0, 1fr) 80px; gap: 16px; align-items: center; padding: 3px 0; }
