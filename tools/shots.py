@@ -53,7 +53,11 @@ def shoot_app(page):
         if missing:
             raise SystemExit("Не загрузились шрифты: " + ", ".join(sorted(missing)))
 
-    page.set_default_timeout(90_000)  # внешние шрифты иногда отвечают медленно
+    page.set_default_timeout(30_000)
+    # внешние запросы запрещены: страница обязана работать без интернета
+    external = []
+    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith((URL, "data:"))
+               else (external.append(route.request.url), route.abort()))
 
     # сторона клиента
     page.goto(URL)
@@ -111,6 +115,20 @@ def shoot_app(page):
     page.wait_for_selector(".schedule")
     show(".schedule-head", -24)
     save("09_contract_schedule")
+
+    row = page.locator("#requests-body tbody tr").filter(has=page.locator("td:text-is('B')")).first
+    row.locator(".score").click()
+    page.wait_for_selector("#requests-body .total")
+    show("#requests-body tr.detail", -260)
+    save("13_score_breakdown")
+
+    page.goto(URL)
+    page.wait_for_selector("#catalog-body article")
+    page.wait_for_selector("#calc-body .payment")
+    page.evaluate("scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})")
+    save("14_footer")
+    if external:
+        raise SystemExit("Внешние запросы: " + ", ".join(external))
 
 
 def shoot_text(browser, name, title, content):
