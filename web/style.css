@@ -89,7 +89,7 @@ dialog::backdrop { background: rgb(2 8 19 / .8); }
 .gauge-strip { position: absolute; top: 50%; right: 0; width: 100%; will-change: transform; }
 .tick { position: absolute; right: 0; height: 1px; width: 10px; background: var(--line-strong); }
 .tick.major { width: 24px; background: var(--muted); }
-.tick.major::before { content: attr(data-m); position: absolute; right: 32px; top: -9px; color: var(--muted); font: 12px/18px var(--mono); }
+.tick.major[data-m]::before { content: attr(data-m); position: absolute; right: 32px; top: -9px; color: var(--muted); font: 12px/18px var(--mono); }
 .gauge a { position: absolute; left: 10px; transform: translateY(8px); color: var(--muted); font: 500 14px/1.2 var(--display); text-decoration: none; }
 .gauge a:hover, .gauge a[aria-current] { color: var(--foam); }
 .gauge-needle { position: absolute; top: 50%; right: 0; left: 0; border-top: 2px solid var(--buoy); pointer-events: none; }
@@ -132,7 +132,7 @@ tr.selected, tr.buyout { background: rgb(98 180 232 / .14); }
 .schedule { max-height: 520px; overflow-y: auto; }
 .schedule th { position: sticky; top: 0; background: var(--deep); }
 .chart-box { overflow-x: auto; margin-top: 24px; }
-.chart { display: block; width: 100%; min-width: 560px; max-width: 760px; }
+.chart { display: block; width: 100%; min-width: 560px; max-width: 640px; }
 .chart text { fill: var(--muted); font: 12px var(--mono); }
 .chart .name { fill: var(--foam); font-weight: 600; }
 .chart .grid { stroke: var(--line); }
@@ -160,3 +160,4 @@ dialog { max-height: calc(100vh - 32px); }
   .stat:nth-child(n + 3) { border-bottom: 0; }
 }
 th, td { padding-left: 12px; padding-right: 12px; }
+input, select { height: 44px; }

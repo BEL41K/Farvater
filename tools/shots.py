@@ -50,7 +50,7 @@ def shoot_app(page):
     page.wait_for_selector("#contracts-body table")
     page.evaluate("document.fonts.ready")
     save("01_summary")
-    show("#requests", 24)
+    show("#requests")
     save("02_requests")
 
     show("#summary")
@@ -63,21 +63,21 @@ def shoot_app(page):
     save("09_validation_error")
     page.click("dialog button[type=button]")
 
-    show("#allocation", 24)
+    show("#allocation")
     save("04_allocation_before")
     page.click("#allocation-body button[type=submit]")
     page.wait_for_selector("#allocation-body table")
     page.wait_for_load_state("networkidle")
-    show("#allocation", 24)
+    show("#allocation")
     save("05_allocation_after")
 
-    show("#contracts", 24)
+    show("#contracts")
     save("06_contracts")
     page.locator("#contracts-body tr", has_text="Просрочка").locator("button").click()
     page.wait_for_selector(".schedule")
     show(".schedule-head", -24)
     save("07_schedule")
-    show("#compare", 30)
+    show("#compare")
     save("08_compare")
 
 

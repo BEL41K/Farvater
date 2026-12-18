@@ -31,6 +31,11 @@
       strip.append(a);
       return a;
     });
+    // числа шкалы под названиями разделов не выводятся, чтобы тексты не накладывались
+    for (const tick of strip.querySelectorAll('[data-m]')) {
+      const y = tick.dataset.m * PX_PER_M;
+      if (sections.some(s => y > topOf(s) * SPEED - 2 && y < topOf(s) * SPEED + 36)) delete tick.dataset.m;
+    }
     update();
   }
 

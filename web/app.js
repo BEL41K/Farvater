@@ -201,7 +201,7 @@ $('new-request').addEventListener('click', async () => {
     const [clients, vehicles] = await Promise.all([api('clients'), api('vehicles')]);
     clientSelect.replaceChildren(...clients.map(c => h('option', { value: c.id, text: c.name })));
     vehicleSelect.replaceChildren(...vehicles.map(v => h('option',
-      { value: v.id, text: `${v.model} · ${CATEGORY[v.category]} · ${money(v.price)}` })));
+      { value: v.id, text: `${v.model} · ${CATEGORY[v.category]}` })));
     advanceInput.value = 20;
     termInput.value = 36;
     preview.replaceChildren(note('Считаем…'));
