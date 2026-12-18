@@ -45,10 +45,15 @@ def shoot_app(page):
         page.evaluate("([s, d]) => scrollTo({top: document.querySelector(s).getBoundingClientRect().top"
                       " + scrollY - 56 + d, behavior: 'instant'})", [selector, shift])
 
+    page.set_default_timeout(90_000)  # внешние шрифты иногда отвечают медленно
     page.goto(URL)
     page.wait_for_selector("#compare-body table")
     page.wait_for_selector("#contracts-body table")
     page.evaluate("document.fonts.ready")
+    loaded = page.evaluate("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family)")
+    missing = {"Tektur", "Golos Text", "JetBrains Mono"} - {name.strip('"') for name in loaded}
+    if missing:
+        raise SystemExit("Не загрузились шрифты: " + ", ".join(sorted(missing)))
     save("01_summary")
     show("#requests")
     save("02_requests")
