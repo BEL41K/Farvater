@@ -31,6 +31,6 @@ test_load_borders (test_leasing.ScoringTest.test_load_borders) ... ok
 test_parts (test_leasing.ScoringTest.test_parts) ... ok
 
 ----------------------------------------------------------------------
-Ran 31 tests in 2.223s
+Ran 31 tests in 2.764s
 
 OK

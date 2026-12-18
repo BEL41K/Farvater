@@ -129,7 +129,7 @@ function renderRequests(list) {
     return;
   }
   requestsList.replaceChildren(table(
-    ['#№', 'Клиент', 'Техника', '#Цена', '#Аванс', '#Срок, мес.', 'График', '#Балл', 'Класс', 'Статус'],
+    ['#№', 'Клиент', 'Техника', '#Цена', '#Аванс', '#Месяцев', 'График', '#Балл', 'Класс', 'Статус'],
     list.map(r => h('tr', {},
       cell(r.id, true), cell(r.client), modelCell(r), cell(money(r.price), true), cell(r.advance_pct + ' %', true),
       cell(r.term_months, true), cell(SCHEDULE[r.schedule_type]), scoreCell(r.id, r.score), cell(r.grade ?? '—'),
