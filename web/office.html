@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фарватер: кабинет сотрудника</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Tektur:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/office">Фарватер</a>
+  <nav class="sides" aria-label="Стороны сайта"><a href="/">Клиент</a><a href="/office" aria-current="page">Сотрудник</a></nav>
+  <button class="btn btn-primary" id="new-request"><span class="wide">Новая заявка</span><span class="narrow">Заявка</span></button>
+</header>
+
+<main>
+  <section id="summary" data-label="Сводка">
+    <h1>Портфель лизинга</h1>
+    <div class="stats" id="stats"></div>
+    <div id="summary-body"></div>
+  </section>
+  <section id="requests" data-label="Заявки">
+    <h2>Заявки</h2>
+    <div id="requests-body"></div>
+  </section>
+  <section id="allocation" data-label="Распределение">
+    <h2>Распределение лимита</h2>
+    <div id="allocation-body"></div>
+  </section>
+  <section id="contracts" data-label="Договоры">
+    <h2>Договоры и графики</h2>
+    <div id="contracts-body"></div>
+  </section>
+</main>
+
+<nav class="gauge" id="gauge" aria-label="Разделы по глубине">
+  <div class="gauge-strip" id="gauge-strip"></div>
+  <output class="gauge-needle" id="gauge-needle" aria-hidden="true">0 м</output>
+</nav>
+
+<script src="gauge.js"></script>
+<script type="module" src="office.js"></script>
+</body>
+</html>
