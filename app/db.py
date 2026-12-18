@@ -139,6 +139,37 @@ def list_requests(conn, status=None):
     return rows(conn, REQUEST_SELECT + " ORDER BY r.id DESC")
 
 
+def score_breakdown(conn, request_id):
+    """Из чего сложился балл заявки. Только для сотрудника."""
+    found = rows(conn, """
+        SELECT r.score, r.grade, r.price, r.advance_pct, r.term_months AS term, r.schedule_type, v.category,
+               c.years_active, c.annual_revenue, c.overdue_count, a.base_rate_bp
+        FROM requests r
+        JOIN clients c ON c.id = r.client_id
+        JOIN vehicles v ON v.id = r.vehicle_id
+        LEFT JOIN allocation_runs a ON a.id = r.run_id
+        WHERE r.id = ?""", (request_id,))
+    if not found:
+        raise NotFound("Заявка не найдена")
+    r = found[0]
+    if r["score"] is None:
+        raise Conflict("Балл появится после распределения")
+    load, parts = leasing.score_parts(r, leasing.first_payment(r, r["base_rate_bp"])[2])
+    values = {"advance": r["advance_pct"], "years": r["years_active"], "load": load,
+              "liquidity": r["category"], "overdue": r["overdue_count"]}
+    thresholds = {name: threshold for name, threshold, _ in leasing.GRADES}
+    rejected = r["grade"] == "D"
+    markup = None if rejected else leasing.markup_of(r["grade"])
+    return {
+        "score": r["score"], "grade": r["grade"],
+        "threshold": thresholds["C"] if rejected else thresholds[r["grade"]],
+        "base_rate_bp": r["base_rate_bp"], "markup_bp": markup,
+        "rate_bp": None if rejected else r["base_rate_bp"] + markup,
+        "parts": [{"rule": rule, "value": values[rule], "points": points, "max": top}
+                  for rule, points, top in parts],
+    }
+
+
 def client_and_vehicle(conn, client_id, vehicle_id):
     client = conn.execute("SELECT * FROM clients WHERE id = ?", (client_id,)).fetchone()
     vehicle = conn.execute("SELECT * FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()

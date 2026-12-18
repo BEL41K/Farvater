@@ -147,6 +147,11 @@ def create_request(body: RequestBody, conn=Depends(connection)):
     return db.create_request(conn, **body.model_dump())
 
 
+@app.get("/api/requests/{request_id}/score")
+def score(request_id: int, conn=Depends(connection)):
+    return db.score_breakdown(conn, request_id)
+
+
 @app.post("/api/quote")
 def quote(body: QuoteBody, conn=Depends(connection)):
     return db.quote(conn, **body.model_dump())

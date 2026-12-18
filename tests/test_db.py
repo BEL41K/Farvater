@@ -24,6 +24,22 @@ class DatabaseTest(unittest.TestCase):
     def allocate(self, engine="python"):
         return db.run_allocation(self.conn, db.DEFAULT_FUND_LIMIT, db.DEFAULT_RATE_BP, engine)
 
+    def test_score_parts_give_stored_score(self):
+        self.allocate()
+        scored = db.rows(self.conn, "SELECT id, score FROM requests WHERE score IS NOT NULL")
+        self.assertEqual(len(scored), self.count("requests"))
+        for r in scored:
+            breakdown = db.score_breakdown(self.conn, r["id"])
+            self.assertEqual(sum(p["points"] for p in breakdown["parts"]), r["score"], r["id"])
+            self.assertEqual(leasing.grade_of(r["score"]), breakdown["grade"])
+
+    def test_score_before_allocation_and_missing(self):
+        new = self.conn.execute("SELECT id FROM requests WHERE score IS NULL").fetchone()[0]
+        with self.assertRaisesRegex(db.Conflict, "после распределения"):
+            db.score_breakdown(self.conn, new)
+        with self.assertRaises(db.NotFound):
+            db.score_breakdown(self.conn, 999)
+
     def test_seed(self):
         totals = db.summary(self.conn)
         self.assertEqual((self.count("clients"), self.count("vehicles"), self.count("requests")), (12, 8, 24))

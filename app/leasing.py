@@ -75,16 +75,36 @@ def load_points(load):
     return 0
 
 
-def score_request(request, payment):
-    """Балл 0..100. payment: первый платёж графика по базовой ставке."""
+def score_parts(request, payment):
+    """Части балла. payment: первый платёж графика по базовой ставке.
+
+    Возвращает нагрузку (процент выручки, уходящий на платежи за год) и пять кортежей
+    (правило, набрано, максимум).
+    """
     load = payment * 12 * 100 // request["annual_revenue"]
     overdue = request["overdue_count"]
     liquidity = CATEGORIES[request["category"]][0]
-    return (min(request["advance_pct"], 40) * 25 // 40
-            + min(request["years_active"], 10) * 2
-            + load_points(load)
-            + liquidity * 3
-            + (10 if overdue == 0 else 4 if overdue == 1 else 0))
+    return load, (
+        ("advance", min(request["advance_pct"], 40) * 25 // 40, 25),
+        ("years", min(request["years_active"], 10) * 2, 20),
+        ("load", load_points(load), 30),
+        ("liquidity", liquidity * 3, 15),
+        ("overdue", 10 if overdue == 0 else 4 if overdue == 1 else 0, 10),
+    )
+
+
+def score_request(request, payment):
+    """Балл 0..100: сумма частей."""
+    return sum(points for _, points, _ in score_parts(request, payment)[1])
+
+
+def first_payment(request, base_rate_bp):
+    """Сумма финансирования, выкуп и первый платёж по базовой ставке."""
+    price = request["price"]
+    financed = price - price * request["advance_pct"] // 100
+    buyout = price * CATEGORIES[request["category"]][1] // 100
+    row = build_schedule(financed, buyout, base_rate_bp, request["term"], request["schedule_type"])[0]
+    return financed, buyout, row[1] + row[2]
 
 
 def check_int(value, name, low, high):
@@ -126,11 +146,8 @@ def allocate(requests, stock, fund_limit, base_rate_bp):
     queue = []       # куча: (-балл, сумма финансирования, id, заявка)
 
     for r in requests:
-        price = r["price"]
-        financed = price - price * r["advance_pct"] // 100
-        buyout = price * CATEGORIES[r["category"]][1] // 100
-        first = build_schedule(financed, buyout, base_rate_bp, r["term"], r["schedule_type"])[0]
-        score = score_request(r, first[1] + first[2])
+        financed, buyout, payment = first_payment(r, base_rate_bp)
+        score = score_request(r, payment)
         grade = grade_of(score)
         decisions[r["id"]] = {
             "id": r["id"], "status": "REJECTED", "score": score, "grade": grade,

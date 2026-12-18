@@ -58,6 +58,62 @@ function renderSummary(s) {
       : 'Распределение ещё не запускалось.'));
 }
 
+// Разбор балла: раскрывается строкой под заявкой
+
+const years = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'год'
+  : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'года' : 'лет'}`;
+const RULES = {
+  advance: ['Аванс', v => v + ' %'],
+  years: ['Возраст бизнеса', years],
+  load: ['Нагрузка', v => `платежи за год: ${v || 'меньше 1'} % выручки`],
+  liquidity: ['Ликвидность техники', v => CATEGORY[v]],
+  overdue: ['Просрочки', v => v ? `было просрочек: ${v}` : 'просрочек нет'],
+};
+
+function breakdown(b) {
+  const rules = b.parts.map(p => {
+    const [name, show] = RULES[p.rule];
+    const fill = h('i', {});
+    fill.style.width = p.points / p.max * 100 + '%';
+    return h('li', {}, h('b', { text: name }), h('span', { class: 'value', text: show(p.value) }),
+      h('div', { class: 'share' }, fill), h('span', { class: 'points', text: `${p.points} из ${p.max}` }));
+  });
+  const rate = b.rate_bp === null ? 'Отказ'
+    : `ставка ${percent(b.base_rate_bp)} + ${percent(b.markup_bp)} = ${percent(b.rate_bp)}`;
+  return [h('ul', {}, ...rules), h('p', { class: 'total' },
+    h('b', { text: `Сумма ${b.score} из 100` }),
+    h('span', { text: `класс ${b.grade} (${b.grade === 'D' ? 'ниже' : 'от'} ${b.threshold})` }),
+    h('span', { class: b.rate_bp === null ? 'error' : '', text: rate }))];
+}
+
+function scoreCell(id, score) {
+  if (score === null) return cell('—', true);
+  const button = h('button', {
+    class: 'score', type: 'button', text: String(score), 'aria-expanded': 'false',
+    'aria-label': `Балл ${score}, заявка ${id}: показать разбор`,
+    onclick: async () => {
+      const row = button.closest('tr');
+      if (button.getAttribute('aria-expanded') === 'true') {
+        button.setAttribute('aria-expanded', 'false');
+        row.nextElementSibling.remove();
+        return;
+      }
+      button.setAttribute('aria-expanded', 'true');
+      // ширина по видимой части, чтобы на телефоне разбор не уезжал вместе с таблицей
+      const box = h('div', { class: 'breakdown', 'aria-live': 'polite' });
+      box.style.width = row.closest('.table-wrap').clientWidth + 'px';
+      row.after(h('tr', { class: 'detail' }, h('td', { colspan: row.cells.length }, box)));
+      box.append(note('Загрузка…'));
+      try {
+        box.replaceChildren(...breakdown(await api(`requests/${id}/score`)));
+      } catch (error) {
+        box.replaceChildren(failure(error));
+      }
+    },
+  });
+  return cell(button, true);
+}
+
 // Заявки
 
 let filter = '';
@@ -76,7 +132,7 @@ function renderRequests(list) {
     ['#№', 'Клиент', 'Техника', '#Цена', '#Аванс', '#Срок, мес.', 'График', '#Балл', 'Класс', 'Статус'],
     list.map(r => h('tr', {},
       cell(r.id, true), cell(r.client), modelCell(r), cell(money(r.price), true), cell(r.advance_pct + ' %', true),
-      cell(r.term_months, true), cell(SCHEDULE[r.schedule_type]), cell(r.score ?? '—', true), cell(r.grade ?? '—'),
+      cell(r.term_months, true), cell(SCHEDULE[r.schedule_type]), scoreCell(r.id, r.score), cell(r.grade ?? '—'),
       cell(statusMark(r.status))))));
 }
 const loadRequests = () =>
@@ -184,7 +240,7 @@ function renderDecisions(result) {
     note(`Запуск № ${result.run_id}, движок ${result.engine === 'java' ? 'Java' : 'Python'}. Строки идут в порядке приоритета, отказы в конце.`),
     table(['#Заявка', 'Клиент', 'Техника', '#Балл', 'Класс', '#Ставка', '#Финансирование', '#Платёж', 'Решение'],
       result.decisions.map(d => h('tr', {},
-        cell(d.id, true), cell(d.client), cell(d.model), cell(d.score, true), cell(d.grade),
+        cell(d.id, true), cell(d.client), cell(d.model), scoreCell(d.id, d.score), cell(d.grade),
         cell(d.rate_bp ? percent(d.rate_bp) : '—', true), cell(money(d.financed), true),
         cell(d.payment ? money(d.payment) : '—', true), cell(statusMark(d.status))))));
 }
