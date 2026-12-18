@@ -38,52 +38,79 @@ def wait_for_server():
 
 def shoot_app(page):
     def save(name):
-        page.wait_for_timeout(300)
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(500)
         page.screenshot(path=OUT / f"{name}.png")
 
     def show(selector, shift=0):
         page.evaluate("([s, d]) => scrollTo({top: document.querySelector(s).getBoundingClientRect().top"
                       " + scrollY - 56 + d, behavior: 'instant'})", [selector, shift])
 
+    def check_fonts():
+        page.evaluate("document.fonts.ready")
+        loaded = page.evaluate("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family)")
+        missing = {"Tektur", "Golos Text", "JetBrains Mono"} - {name.strip('"') for name in loaded}
+        if missing:
+            raise SystemExit("Не загрузились шрифты: " + ", ".join(sorted(missing)))
+
     page.set_default_timeout(90_000)  # внешние шрифты иногда отвечают медленно
+
+    # сторона клиента
     page.goto(URL)
-    page.wait_for_selector("#compare-body table")
+    page.wait_for_selector("#catalog-body article")
+    page.wait_for_selector("#calc-body .payment")
+    save("01_client_home")
+    check_fonts()
+    show("#catalog")
+    save("02_catalog")
+    show("#calc")
+    save("03_calculator")
+    apply = page.locator("#apply-body form")
+    apply.locator("input").first.fill("7700000000")
+    apply.locator("button[type=submit]").click()
+    page.wait_for_selector("#apply-body .form")
+    fields = apply.locator(".form input")
+    for index, value in enumerate(["ООО «Пробный рейс»", "8", "90000000"]):
+        fields.nth(index).fill(value)
+    show("#apply")
+    save("04_client_request")
+    apply.locator("button[type=submit]").click()
+    page.wait_for_selector("#apply-body .done[role=status]")
+    mine = page.locator("#mine-body form")
+    mine.locator("input").fill("0000000003")
+    mine.locator("button").click()
+    page.wait_for_selector("#mine-body h3:has-text('Городские перевозки')")
+    show("#mine")
+    save("05_client_status")
+
+    # сторона сотрудника
+    page.goto(URL + "office")
+    page.wait_for_selector("#requests-body table")
     page.wait_for_selector("#contracts-body table")
-    page.evaluate("document.fonts.ready")
-    loaded = page.evaluate("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family)")
-    missing = {"Tektur", "Golos Text", "JetBrains Mono"} - {name.strip('"') for name in loaded}
-    if missing:
-        raise SystemExit("Не загрузились шрифты: " + ", ".join(sorted(missing)))
-    save("01_summary")
+    save("06_office_summary")
+    check_fonts()
     show("#requests")
-    save("02_requests")
+    save("07_office_requests")
 
     show("#summary")
     page.click("#new-request")
     page.wait_for_selector("dialog .quote")
-    save("03_new_request")
     page.fill("input[name=advance_pct]", "5")
     page.click("dialog button[type=submit]")
     page.wait_for_selector("dialog .preview .error")
-    save("09_validation_error")
+    save("10_validation_error")
     page.click("dialog button[type=button]")
 
-    show("#allocation")
-    save("04_allocation_before")
     page.click("#allocation-body button[type=submit]")
     page.wait_for_selector("#allocation-body table")
     page.wait_for_load_state("networkidle")
     show("#allocation")
-    save("05_allocation_after")
+    save("08_allocation")
 
-    show("#contracts")
-    save("06_contracts")
     page.locator("#contracts-body tr", has_text="Просрочка").locator("button").click()
     page.wait_for_selector(".schedule")
     show(".schedule-head", -24)
-    save("07_schedule")
-    show("#compare")
-    save("08_compare")
+    save("09_contract_schedule")
 
 
 def shoot_text(browser, name, title, content):
@@ -112,11 +139,9 @@ def main():
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 shoot_app(page)
-                shoot_text(browser, "10_tests", "python -m unittest discover -s tests -v", tests)
-                shoot_text(browser, "11_benchmark", "python tools/benchmark.py",
+                shoot_text(browser, "11_tests", "python -m unittest discover -s tests -v", tests)
+                shoot_text(browser, "12_benchmark", "python tools/benchmark.py",
                            (ROOT / "docs" / "benchmark.txt").read_text(encoding="utf-8"))
-                log = output(["git", "log", "--format=%h  %ad  %s", "--date=format:%d.%m.%Y %H:%M"], env)
-                shoot_text(browser, "12_git_log", "git log", log)
                 browser.close()
             if errors:
                 raise SystemExit("Ошибки на странице: " + "; ".join(errors))

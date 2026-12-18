@@ -1,12 +1,16 @@
 test_add_months (test_db.DatabaseTest.test_add_months) ... ok
+test_client_does_not_see_score (test_db.DatabaseTest.test_client_does_not_see_score) ... ok
 test_default_limit_gives_all_outcomes_and_grades (test_db.DatabaseTest.test_default_limit_gives_all_outcomes_and_grades) ... ok
+test_new_client_and_duplicate_inn (test_db.DatabaseTest.test_new_client_and_duplicate_inn) ... ok
 test_new_request_and_quote (test_db.DatabaseTest.test_new_request_and_quote) ... ok
 test_nothing_to_allocate (test_db.DatabaseTest.test_nothing_to_allocate) ... ok
 test_pay_next (test_db.DatabaseTest.test_pay_next) ... ok
 test_payments_match_schedule (test_db.DatabaseTest.test_payments_match_schedule) ... ok
+test_quote_without_client (test_db.DatabaseTest.test_quote_without_client) ... ok
 test_repeat_does_not_duplicate_contracts (test_db.DatabaseTest.test_repeat_does_not_duplicate_contracts) ... ok
 test_rollback_on_error (test_db.DatabaseTest.test_rollback_on_error) ... ok
 test_seed (test_db.DatabaseTest.test_seed) ... ok
+test_summary_breakdown (test_db.DatabaseTest.test_summary_breakdown) ... ok
 test_500_random_requests_match_exactly (test_java_parity.ParityTest.test_500_random_requests_match_exactly) ... ok
 test_empty (test_java_parity.ParityTest.test_empty) ... ok
 test_error_is_reported (test_java_parity.ParityTest.test_error_is_reported) ... ok
@@ -25,6 +29,6 @@ test_load_borders (test_leasing.ScoringTest.test_load_borders) ... ok
 test_parts (test_leasing.ScoringTest.test_parts) ... ok
 
 ----------------------------------------------------------------------
-Ran 25 tests in 2.164s
+Ran 29 tests in 2.975s
 
 OK
