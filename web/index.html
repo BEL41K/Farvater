@@ -12,32 +12,34 @@
 </head>
 <body>
 <header class="bar">
-  <a class="brand" href="#summary">Фарватер</a>
-  <span class="bar-note">Лизинг коммерческого транспорта</span>
-  <button class="btn btn-primary" id="new-request">Новая заявка</button>
+  <a class="brand" href="/">Фарватер</a>
+  <nav class="sides" aria-label="Стороны сайта"><a href="/" aria-current="page">Клиент</a><a href="/office">Сотрудник</a></nav>
 </header>
 
 <main>
-  <section id="summary" data-label="Сводка">
-    <h1>Портфель лизинга</h1>
-    <div class="stats" id="stats"></div>
-    <div id="summary-body"></div>
+  <section id="home" data-label="Главная">
+    <div class="hero-text">
+      <h1>Коммерческий транспорт в лизинг</h1>
+      <p>Грузовики, фургоны, автобусы и спецтехника с ежемесячным платежом и выкупом в конце срока.</p>
+      <a class="btn btn-primary" href="#catalog">Выбрать технику</a>
+    </div>
+    <img class="hero-art" src="img/kamaz.svg" alt="Чертёж седельного тягача КАМАЗ 54901" width="640" height="290">
   </section>
-  <section id="requests" data-label="Заявки">
-    <h2>Заявки</h2>
-    <div id="requests-body"></div>
+  <section id="catalog" data-label="Техника">
+    <h2>Техника</h2>
+    <div id="catalog-body"></div>
   </section>
-  <section id="allocation" data-label="Распределение">
-    <h2>Распределение лимита</h2>
-    <div id="allocation-body"></div>
+  <section id="calc" data-label="Расчёт">
+    <h2>Расчёт платежа</h2>
+    <div id="calc-body"></div>
   </section>
-  <section id="contracts" data-label="Договоры">
-    <h2>Договоры и графики</h2>
-    <div id="contracts-body"></div>
+  <section id="apply" data-label="Заявка">
+    <h2>Заявка</h2>
+    <div id="apply-body"></div>
   </section>
-  <section id="compare" data-label="Сравнение">
-    <h2>Python и Java</h2>
-    <div id="compare-body"></div>
+  <section id="mine" data-label="Мои заявки">
+    <h2>Мои заявки</h2>
+    <div id="mine-body"></div>
   </section>
 </main>
 
@@ -47,6 +49,6 @@
 </nav>
 
 <script src="gauge.js"></script>
-<script type="module" src="app.js"></script>
+<script type="module" src="client.js"></script>
 </body>
 </html>
