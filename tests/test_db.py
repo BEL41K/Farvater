@@ -97,6 +97,42 @@ class DatabaseTest(unittest.TestCase):
         with self.assertRaises(db.NotFound):
             db.create_request(self.conn, 999, 1, 20, 36, "ANNUITY")
 
+    def test_new_client_and_duplicate_inn(self):
+        created = db.create_client(self.conn, "1234567890", "ООО «Тест»", 2, 10_000_000_00)
+        view = db.client_view(self.conn, "1234567890")
+        self.assertEqual((view["client"]["id"], view["requests"]), (created["id"], []))
+        with self.assertRaises(db.Conflict):
+            db.create_client(self.conn, "1234567890", "ООО «Другое»", 1, 1)
+        with self.assertRaises(db.NotFound):
+            db.client_view(self.conn, "9999999999")
+
+    def test_client_does_not_see_score(self):
+        self.allocate()
+        view = db.client_view(self.conn, "0000000003")
+        hidden = {"score", "grade", "overdue_count", "annual_revenue"}
+        self.assertFalse(hidden & set(view["client"]))
+        self.assertTrue(view["requests"])
+        for request in view["requests"]:
+            self.assertFalse(hidden & set(request))
+        signed = [r for r in view["requests"] if r["status"] == "APPROVED"]
+        self.assertTrue(signed and all(r["contract_number"] and r["next_payment"] for r in signed))
+
+    def test_quote_without_client(self):
+        quote = db.quote(self.conn, None, 1, 20, 36, "LINEAR")
+        self.assertEqual((quote["score"], quote["grade"], quote["rate_bp"]), (None, None, db.DEFAULT_RATE_BP))
+        self.assertEqual(len(quote["schedule"]), 36)
+        self.assertEqual(sum(r["principal"] for r in quote["schedule"]) + quote["buyout"], quote["financed"])
+        self.assertTrue(all(v["from_payment"] > 0 for v in db.list_vehicles(self.conn)))
+
+    def test_summary_breakdown(self):
+        totals = db.summary(self.conn)
+        self.assertEqual(sum(c["financed"] for c in totals["categories"]), totals["financed"])
+        self.assertEqual(sum(c["contracts"] for c in totals["categories"]), totals["active_contracts"])
+        upcoming = totals["upcoming"]
+        self.assertEqual(len(upcoming), 6)
+        self.assertTrue(upcoming[0]["overdue"])
+        self.assertEqual([p["due_date"] for p in upcoming], sorted(p["due_date"] for p in upcoming))
+
     def test_add_months(self):
         self.assertEqual(db.add_months(date(2026, 1, 31), 1), date(2026, 2, 28))
         self.assertEqual(db.add_months(date(2026, 11, 15), 3), date(2027, 2, 15))

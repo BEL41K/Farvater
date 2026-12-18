@@ -1,8 +1,7 @@
 """Демо-данные: пересоздаёт базу. Запуск: python -m app.seed
 
-Все клиенты вымышленные, ИНН учебные (начинаются с 0000).
+Все клиенты вымышленные, ИНН учебные: порядковый номер с нулями впереди.
 """
-import random
 from datetime import date
 
 from app import db
@@ -65,14 +64,13 @@ def add_requests(conn, items):
 
 def seed(conn, today=None):
     today = today or date.today()
-    rnd = random.Random(2026)
     db.init_schema(conn)
     with db.transaction(conn):
         for number, (name, years, revenue, overdue) in enumerate(CLIENTS, 1):
             conn.execute(
                 "INSERT INTO clients (id, inn, name, years_active, annual_revenue, overdue_count)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (number, f"0000{rnd.randrange(10 ** 5):05d}{number % 10}", name, years, revenue * RUB, overdue))
+                (number, f"{number:010d}", name, years, revenue * RUB, overdue))
         for number, (model, category, price, _) in enumerate(VEHICLES, 1):
             conn.execute("INSERT INTO vehicles (id, model, category, price, stock) VALUES (?, ?, ?, ?, 10)",
                          (number, model, category, price * RUB))

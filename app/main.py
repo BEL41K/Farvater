@@ -1,21 +1,20 @@
 """HTTP API и раздача веб-интерфейса."""
-import json
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import db, java_bridge, leasing
 
-BENCHMARK = db.ROOT / "docs" / "benchmark.json"
 Status = Literal["NEW", "APPROVED", "WAIT_LIMIT", "WAIT_STOCK", "REJECTED"]
 FIELD_NAMES = {"client_id": "Клиент", "vehicle_id": "Техника", "advance_pct": "Аванс, %",
                "term_months": "Срок, мес.", "schedule_type": "График", "base_rate_bp": "Ставка",
-               "fund_limit": "Лимит", "engine": "Движок", "status": "Статус", "contract_id": "Договор"}
+               "fund_limit": "Лимит", "engine": "Движок", "inn": "ИНН", "name": "Название",
+               "years_active": "Лет на рынке", "annual_revenue": "Годовая выручка", "status": "Статус", "contract_id": "Договор"}
 
 
 class RequestBody(BaseModel):
@@ -29,7 +28,17 @@ class RequestBody(BaseModel):
 
 
 class QuoteBody(RequestBody):
+    client_id: int | None = Field(None, ge=1)
     base_rate_bp: int = Field(db.DEFAULT_RATE_BP, ge=1, le=10_000)
+
+
+class ClientBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    inn: str = Field(pattern=r"^([0-9]{10}|[0-9]{12})$")
+    name: str = Field(min_length=1, max_length=200)
+    years_active: int = Field(ge=0, le=200)
+    annual_revenue: int = Field(ge=1, le=leasing.MAX_MONEY)
 
 
 class AllocateBody(BaseModel):
@@ -73,7 +82,9 @@ def invalid(_request: Request, exc: RequestValidationError):
             text = f"должно быть не меньше {limits['ge']}"
         elif item["type"] == "less_than_equal":
             text = f"должно быть не больше {limits['le']}"
-        elif item["type"] == "missing":
+        elif item["type"] == "string_pattern_mismatch":
+            text = "должно быть 10 или 12 цифр"
+        elif item["type"] in ("missing", "string_too_short"):
             text = "не заполнено"
         else:
             text = "недопустимое значение"
@@ -109,6 +120,16 @@ def summary(conn=Depends(connection)):
 @app.get("/api/clients")
 def clients(conn=Depends(connection)):
     return db.list_clients(conn)
+
+
+@app.post("/api/clients", status_code=201)
+def create_client(body: ClientBody, conn=Depends(connection)):
+    return db.create_client(conn, **body.model_dump())
+
+
+@app.get("/api/client")
+def client(inn: str, conn=Depends(connection)):
+    return db.client_view(conn, inn.strip())
 
 
 @app.get("/api/vehicles")
@@ -151,11 +172,9 @@ def pay(contract_id: int, conn=Depends(connection)):
     return db.pay_next(conn, contract_id)
 
 
-@app.get("/api/benchmark")
-def benchmark():
-    if not BENCHMARK.exists():
-        raise HTTPException(404, "Замеры ещё не выполнялись: python tools/benchmark.py")
-    return json.loads(BENCHMARK.read_text(encoding="utf-8"))
+@app.get("/office")
+def office():
+    return FileResponse(db.ROOT / "web" / "office.html")
 
 
 app.mount("/", StaticFiles(directory=db.ROOT / "web", html=True), name="web")

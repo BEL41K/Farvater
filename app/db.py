@@ -68,7 +68,61 @@ def list_clients(conn):
 
 
 def list_vehicles(conn):
-    return rows(conn, "SELECT * FROM vehicles ORDER BY category, model")
+    """Техника с наименьшим платежом «от»: аванс 49 %, 60 месяцев, аннуитет, базовая ставка."""
+    vehicles = rows(conn, "SELECT * FROM vehicles ORDER BY category, model")
+    for v in vehicles:
+        v["from_payment"] = estimate(v, 49, 60, "ANNUITY", DEFAULT_RATE_BP)["payment"]
+    return vehicles
+
+
+def estimate(vehicle, advance_pct, term_months, schedule_type, rate_bp):
+    """Расчёт по технике без клиента: без балла и надбавки."""
+    price = vehicle["price"]
+    financed = price - price * advance_pct // 100
+    buyout = price * leasing.CATEGORIES[vehicle["category"]][1] // 100
+    schedule = leasing.build_schedule(financed, buyout, rate_bp, term_months, schedule_type)
+    return {"score": None, "grade": None, "rate_bp": rate_bp, "price": price, "advance": price - financed,
+            "financed": financed, "buyout": buyout, "payment": schedule[0][1] + schedule[0][2],
+            "total_interest": sum(row[2] for row in schedule), "schedule": schedule_rows(schedule)}
+
+
+def schedule_rows(schedule):
+    return [{"period_no": m, "principal": p, "interest": i, "balance": b} for m, p, i, b in schedule]
+
+
+# Клиентская сторона
+
+def create_client(conn, inn, name, years_active, annual_revenue):
+    with transaction(conn):
+        if conn.execute("SELECT 1 FROM clients WHERE inn = ?", (inn,)).fetchone():
+            raise Conflict("Клиент с таким ИНН уже зарегистрирован")
+        client_id = conn.execute(
+            "INSERT INTO clients (inn, name, years_active, annual_revenue) VALUES (?, ?, ?, ?)",
+            (inn, name, years_active, annual_revenue)).lastrowid
+    return {"id": client_id, "inn": inn, "name": name}
+
+
+def client_view(conn, inn):
+    """То, что видит клиент: без балла, класса и просрочек из анкеты."""
+    client = conn.execute("SELECT id, inn, name FROM clients WHERE inn = ?", (inn,)).fetchone()
+    if client is None:
+        raise NotFound("Клиент с таким ИНН не найден")
+    requests = rows(conn, """
+        SELECT r.id, v.model, v.category, r.price, r.advance_pct, r.term_months, r.schedule_type, r.status,
+               r.created_at, k.id AS contract_id, k.number AS contract_number
+        FROM requests r
+        JOIN vehicles v ON v.id = r.vehicle_id
+        LEFT JOIN contracts k ON k.request_id = r.id
+        WHERE r.client_id = ?
+        ORDER BY r.id DESC""", (client["id"],))
+    today = date.today().isoformat()
+    for r in requests:
+        contract_id = r.pop("contract_id")
+        found = rows(conn, "SELECT due_date, principal + interest AS amount, due_date < ? AS overdue FROM payments"
+                           " WHERE contract_id = ? AND paid_at IS NULL ORDER BY period_no LIMIT 1",
+                     (today, contract_id))
+        r["next_payment"] = found[0] if found else None
+    return {"client": dict(client), "requests": requests}
 
 
 REQUEST_SELECT = """
@@ -107,7 +161,12 @@ def create_request(conn, client_id, vehicle_id, advance_pct, term_months, schedu
 
 def quote(conn, client_id, vehicle_id, advance_pct, term_months, schedule_type,
           base_rate_bp=DEFAULT_RATE_BP):
-    """Предварительный расчёт без записи в БД."""
+    """Предварительный расчёт без записи в БД. Без client_id балла и надбавки нет."""
+    if client_id is None:
+        vehicle = conn.execute("SELECT * FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()
+        if vehicle is None:
+            raise NotFound("Техника не найдена")
+        return estimate(vehicle, advance_pct, term_months, schedule_type, base_rate_bp)
     client, vehicle = client_and_vehicle(conn, client_id, vehicle_id)
     item = {"id": 1, "vehicle_id": vehicle_id, "category": vehicle["category"], "price": vehicle["price"],
             "advance_pct": advance_pct, "term": term_months, "schedule_type": schedule_type,
@@ -116,9 +175,8 @@ def quote(conn, client_id, vehicle_id, advance_pct, term_months, schedule_type,
     d = leasing.allocate([item], {vehicle_id: 1}, leasing.MAX_MONEY, base_rate_bp)[0]
     schedule = []
     if d["grade"] != "D":
-        schedule = [{"period_no": m, "principal": p, "interest": i, "balance": b}
-                    for m, p, i, b in leasing.build_schedule(
-                        d["financed"], d["buyout"], d["rate_bp"], term_months, schedule_type)]
+        schedule = schedule_rows(leasing.build_schedule(
+            d["financed"], d["buyout"], d["rate_bp"], term_months, schedule_type))
     return {"score": d["score"], "grade": d["grade"], "rate_bp": d["rate_bp"], "price": vehicle["price"],
             "advance": vehicle["price"] - d["financed"], "financed": d["financed"], "buyout": d["buyout"],
             "payment": d["payment"], "total_interest": d["total_interest"], "schedule": schedule}
@@ -191,7 +249,7 @@ def run_allocation(conn, fund_limit, base_rate_bp, engine="python", signed_at=No
 # Договоры и платежи
 
 CONTRACT_SELECT = """
-SELECT k.*, c.name AS client, v.model, r.term_months, r.schedule_type, r.grade,
+SELECT k.*, c.name AS client, v.model, v.category, r.advance_pct, r.term_months, r.schedule_type, r.grade,
        (SELECT COUNT(*) FROM payments p WHERE p.contract_id = k.id AND p.paid_at IS NOT NULL) AS paid_count,
        (SELECT COUNT(*) FROM payments p WHERE p.contract_id = k.id AND p.paid_at IS NULL
                                           AND p.due_date < :today) AS overdue_count
@@ -243,7 +301,31 @@ def summary(conn):
     overdue = conn.execute("SELECT COUNT(*) FROM payments WHERE paid_at IS NULL AND due_date < ?",
                            (date.today().isoformat(),)).fetchone()[0]
     last = rows(conn, "SELECT * FROM allocation_runs ORDER BY id DESC LIMIT 1")
+    by_category = {row["category"]: row for row in conn.execute("""
+        SELECT v.category, COUNT(*) AS contracts, SUM(k.financed) AS financed
+        FROM contracts k
+        JOIN requests r ON r.id = k.request_id
+        JOIN vehicles v ON v.id = r.vehicle_id
+        WHERE EXISTS (SELECT 1 FROM payments p WHERE p.contract_id = k.id AND p.paid_at IS NULL)
+        GROUP BY v.category""")}
+    categories = [{"category": name,
+                   "contracts": by_category[name]["contracts"] if name in by_category else 0,
+                   "financed": by_category[name]["financed"] if name in by_category else 0}
+                  for name in leasing.CATEGORIES]
+    # по дате: просроченные оказываются первыми
+    upcoming = rows(conn, """
+        SELECT p.contract_id, k.number, c.name AS client, v.model, v.category, p.due_date,
+               p.principal + p.interest AS amount, p.due_date < ? AS overdue
+        FROM payments p
+        JOIN contracts k ON k.id = p.contract_id
+        JOIN requests r ON r.id = k.request_id
+        JOIN clients c ON c.id = r.client_id
+        JOIN vehicles v ON v.id = r.vehicle_id
+        WHERE p.paid_at IS NULL
+        ORDER BY p.due_date, p.contract_id
+        LIMIT 6""", (date.today().isoformat(),))
     return {"statuses": statuses, "financed": financed, "active_contracts": active,
             "in_work": statuses["NEW"] + statuses["WAIT_LIMIT"] + statuses["WAIT_STOCK"],
+            "categories": categories, "upcoming": upcoming,
             "overdue_payments": overdue, "last_run": last[0] if last else None,
             "defaults": {"fund_limit": DEFAULT_FUND_LIMIT, "base_rate_bp": DEFAULT_RATE_BP}}
