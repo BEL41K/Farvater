@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+*.class
+java/out/
+data/*.db*
+*.docx
+*.pdf

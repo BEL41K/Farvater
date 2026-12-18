@@ -1,0 +1,105 @@
+/* Правила: радиусов нет, теней нет. Глубину создаёт фон, который темнеет вниз по странице. */
+:root {
+  --surface: #0d3350;
+  --mid: #08203a;
+  --deep: #041226;
+  --abyss: #020813;
+
+  --panel: rgb(2 10 24 / .42);
+  --line: rgb(140 185 220 / .22);
+  --line-strong: rgb(140 185 220 / .5);
+
+  --foam: #e9f3f8;
+  --text: #c3d5e2;
+  --muted: #8fabc0;
+  --current: #62b4e8;   /* ссылки, данные, выбранное */
+  --buoy: #ff7a45;      /* только стрелка глубиномера, просрочка и ошибки */
+  --ok: #6fcfae;
+  --wait: #e5c56b;
+
+  --display: "Tektur", "Bahnschrift", sans-serif;
+  --body: "Golos Text", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", "Consolas", monospace;
+
+  --gauge-w: 148px;
+  --bar-h: 56px;
+}
+
+*, *::before, *::after { box-sizing: border-box; border-radius: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--bar-h); scrollbar-width: none; background: var(--abyss); }
+html::-webkit-scrollbar { display: none; }
+body {
+  margin: 0; color: var(--text); font: 16px/1.5 var(--body);
+  background: linear-gradient(var(--surface), var(--mid) 28%, var(--deep) 62%, var(--abyss));
+}
+h1, h2, h3 { color: var(--foam); font-family: var(--display); font-weight: 700; line-height: 1.1; margin: 0 0 32px; text-wrap: balance; }
+h1 { font-size: clamp(40px, 6vw, 80px); }
+h2 { font-size: clamp(30px, 3.6vw, 48px); }
+h3 { font-size: 20px; font-weight: 500; margin-bottom: 16px; }
+a { color: var(--current); }
+:focus-visible { outline: 2px solid var(--foam); outline-offset: 2px; }
+
+.bar {
+  position: sticky; top: 0; z-index: 10; height: var(--bar-h);
+  display: flex; align-items: stretch; background: #061a2e; border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; padding: 0 24px; color: var(--foam); font: 700 20px var(--display); text-decoration: none; border-right: 1px solid var(--line); }
+.bar-note { display: flex; align-items: center; padding: 0 24px; color: var(--muted); font-size: 14px; }
+.bar .btn { margin-left: auto; border-width: 0; }
+
+main { margin-right: var(--gauge-w); }
+section { min-height: 100vh; padding: 88px clamp(20px, 5vw, 72px); border-bottom: 1px solid var(--line); }
+
+.btn { padding: 12px 20px; border: 1px solid var(--line-strong); background: transparent; color: var(--foam); font: 600 14px var(--mono); cursor: pointer; }
+.btn:hover { background: rgb(140 185 220 / .14); }
+.btn-primary { background: var(--foam); color: var(--deep); border-color: var(--foam); }
+.btn-primary:hover { background: var(--current); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); padding: 24px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); border: 1px solid var(--line); background: var(--panel); }
+.stat { padding: 20px 24px; border-right: 1px solid var(--line); }
+.stat:last-child { border-right: 0; }
+.stat b { display: block; color: var(--foam); font: 500 30px/1.2 var(--display); white-space: nowrap; }
+.stat span { color: var(--muted); font-size: 14px; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 11px 16px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+tbody tr:hover { background: rgb(140 185 220 / .07); }
+tbody tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Статус: квадрат плюс слово, цвет не единственный признак */
+.status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--muted); }
+.status[data-s="APPROVED"]::before { background: var(--ok); }
+.status[data-s^="WAIT"]::before { background: var(--wait); }
+.status[data-s="REJECTED"]::before { background: var(--buoy); }
+
+label { display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
+input, select { width: 100%; padding: 11px 12px; background: var(--abyss); border: 1px solid var(--line-strong); color: var(--foam); font: 15px var(--mono); color-scheme: dark; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; align-items: end; }
+.error { color: var(--buoy); }
+dialog { width: min(640px, calc(100vw - 32px)); padding: 32px; background: var(--mid); color: var(--text); border: 1px solid var(--line-strong); }
+dialog::backdrop { background: rgb(2 8 19 / .8); }
+
+/* Глубиномер: лента едет, стрелка стоит */
+.gauge { position: fixed; top: var(--bar-h); right: 0; bottom: 0; width: var(--gauge-w); overflow: hidden; border-left: 1px solid var(--line); cursor: ns-resize; touch-action: none; user-select: none; }
+.gauge-strip { position: absolute; top: 50%; right: 0; width: 100%; will-change: transform; }
+.tick { position: absolute; right: 0; height: 1px; width: 10px; background: var(--line-strong); }
+.tick.major { width: 24px; background: var(--muted); }
+.tick.major::before { content: attr(data-m); position: absolute; right: 32px; top: -9px; color: var(--muted); font: 12px/18px var(--mono); }
+.gauge a { position: absolute; left: 10px; transform: translateY(8px); color: var(--muted); font: 500 14px/1.2 var(--display); text-decoration: none; }
+.gauge a:hover, .gauge a[aria-current] { color: var(--foam); }
+.gauge-needle { position: absolute; top: 50%; right: 0; left: 0; border-top: 2px solid var(--buoy); pointer-events: none; }
+.gauge-needle { font: 600 13px/1 var(--mono); color: var(--abyss); }
+.gauge-needle span { position: absolute; left: 0; bottom: 0; padding: 5px 8px; background: var(--buoy); }
+
+@media (max-width: 900px) {
+  :root { --gauge-w: 0px; }
+  .gauge, .bar-note { display: none; }
+  html { scrollbar-width: auto; }
+  html::-webkit-scrollbar { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
