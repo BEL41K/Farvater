@@ -1,4 +1,4 @@
-"""Рисует чертежи техники и карту глубин в web/img."""
+"""Рисует чертежи техники, карту глубин и морское дно в web/img."""
 from pathlib import Path
 
 import contourpy
@@ -139,6 +139,26 @@ def depth_map():
         f'preserveAspectRatio="xMidYMid slice">{"".join(out)}</svg>\n', encoding="utf-8")
 
 
+def seabed():
+    """Морское дно для подвала: неровная линия грунта и слои под ней."""
+    rng = np.random.default_rng(7)
+    w, h = 1600, 150
+    xs = np.arange(0, w + 1, 20)
+    ground = 34 + 12 * np.sin(xs / 170) + 7 * np.sin(xs / 61 + 1) + rng.uniform(-3, 3, xs.size)
+
+    def layer(ys):
+        return "M" + "L".join(f"{a} {b:.0f}" for a, b in zip(xs, ys))
+
+    out = [f'<path d="{layer(ground)}L{w} {h}H0Z" fill="{DARK}" fill-opacity=".55" stroke="none"/>',
+           f'<path d="{layer(ground)}" stroke-width="1.6" opacity=".6"/>']
+    for k in range(1, 8):
+        drift = 4 * np.sin(xs / (90 + 23 * k) + k) + rng.uniform(-2, 2, xs.size)
+        out.append(f'<path d="{layer(ground + 13 * k + drift)}" stroke-width=".8" opacity="{.34 - .03 * k:.2f}"/>')
+    (OUT / "seabed.svg").write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" fill="none" '
+        f'stroke="{LINE}" preserveAspectRatio="xMidYMid slice">{"".join(out)}</svg>\n', encoding="utf-8")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     tractor("kamaz", 48, 0)
@@ -153,3 +173,4 @@ if __name__ == "__main__":
     crane()
     backhoe()
     depth_map()
+    seabed()
